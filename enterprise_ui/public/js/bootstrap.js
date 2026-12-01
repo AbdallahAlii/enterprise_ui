@@ -28,46 +28,73 @@
 		Amend: "Amending…",
 	};
 
-	function installInlineActions() {
-		if (!window.frappe || !frappe.call || frappe.call.__euiInline) return;
-		const original = frappe.call;
-		function wrapped(opts) {
-			const method = opts && opts.method;
-			const action = opts && opts.args && opts.args.action;
-			const inline =
-				method === "frappe.desk.form.save.savedocs" ||
-				method === "frappe.desk.form.save.cancel" ||
-				method === "frappe.desk.form.save.submit";
-			if (inline) {
-				opts.freeze = false;
-				const label = __(INLINE_ACTIONS[action] || INLINE_ACTIONS.Save);
-				const btn = opts.btn;
-				if (btn) {
-					const $btn = $(btn);
-					if (!$btn.data("euiLabel")) $btn.data("euiLabel", $btn.text());
-					$btn.addClass("eui-btn-busy").text(label);
-				}
-				const prevAlways = opts.always;
-				opts.always = function () {
-					if (btn) {
-						const $btn = $(btn);
-						$btn.removeClass("eui-btn-busy");
-						const stored = $btn.data("euiLabel");
-						if (stored) $btn.text(stored);
-					}
-					if (typeof prevAlways === "function") return prevAlways.apply(this, arguments);
-				};
+	function actionKey(action) {
+		const raw = String(action || "Save");
+		return raw.charAt(0).toUpperCase() + raw.slice(1);
+	}
+
+	function buttonNode(btn) {
+		if (!btn) return null;
+		if (btn.jquery) return btn.get(0) || null;
+		if (btn.nodeType === 1) return btn;
+		return null;
+	}
+
+	/* Label only the button frappe.ui.form.save was given. Freeze, is_saving,
+	   callbacks, and frappe.call itself stay on Frappe's path. */
+	function installInlineSave() {
+		const api = window.frappe && frappe.ui && frappe.ui.form;
+		if (!api || typeof api.save !== "function" || api.save.__euiInline) return;
+		const original = api.save;
+		function wrapped(frm, action, callback, btn) {
+			const node = buttonNode(btn);
+			const alreadyBusy = !!(node && (node.disabled || node.classList.contains("eui-btn-busy")));
+			let stored = "";
+			if (node && !alreadyBusy) {
+				stored = node.textContent || "";
+				node.classList.add("eui-btn-busy");
+				node.textContent = __(INLINE_ACTIONS[actionKey(action)] || INLINE_ACTIONS.Save);
 			}
-			return original.call(frappe, opts);
+			let restored = false;
+			const finish = function () {
+				if (restored || !node || alreadyBusy) return;
+				restored = true;
+				node.classList.remove("eui-btn-busy");
+				if (stored) node.textContent = stored;
+			};
+			if (node && !alreadyBusy && window.MutationObserver) {
+				const observer = new MutationObserver(function () {
+					if (!node.disabled) {
+						observer.disconnect();
+						finish();
+					}
+				});
+				observer.observe(node, { attributes: true, attributeFilter: ["disabled"] });
+			}
+			const wrappedCallback =
+				typeof callback === "function"
+					? function () {
+							finish();
+							return callback.apply(this, arguments);
+						}
+					: callback;
+			try {
+				const out = original.call(api, frm, action, wrappedCallback, btn);
+				if (!api.is_saving) finish();
+				return out;
+			} catch (e) {
+				finish();
+				throw e;
+			}
 		}
 		wrapped.__euiInline = true;
-		frappe.call = wrapped;
+		api.save = wrapped;
 	}
 
 	function start() {
 		if (!window.enterprise_ui || !enterprise_ui.config) return;
 		enterprise_ui.config.applyCssVariables();
-		installInlineActions();
+		installInlineSave();
 		if (enterprise_ui.form && enterprise_ui.form.bind) {
 			enterprise_ui.form.bind();
 		}

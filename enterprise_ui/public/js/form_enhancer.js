@@ -38,6 +38,7 @@ frappe.provide("enterprise_ui.form");
 		"data-eui-control-variant",
 		"data-eui-grid-mode",
 		"data-eui-doctype-layout",
+		"data-eui-docname",
 	];
 
 	/** Fieldtypes that normally occupy half / grid cell width. */
@@ -226,13 +227,26 @@ frappe.provide("enterprise_ui.form");
 		}
 	}
 
+	function routeFormName() {
+		try {
+			const route = (window.frappe && frappe.get_route && frappe.get_route()) || [];
+			if (String(route[0] || "").toLowerCase() !== "form") return "";
+			return route.slice(2).join("/");
+		} catch (e) {
+			return "";
+		}
+	}
+
 	function formLoadStillRunning(page) {
 		const api = readyApi();
 		const layoutReady = !!(page && page.querySelector && page.querySelector(".form-layout"));
+		const expected = routeFormName();
+		const shown = (page && page.getAttribute && page.getAttribute("data-eui-docname")) || "";
+		const documentPending = !!(expected && shown && shown !== expected);
 		if (api && typeof api.shouldExtendFailsafe === "function") {
-			return api.shouldExtendFailsafe({ layoutReady: layoutReady });
+			return api.shouldExtendFailsafe({ layoutReady: layoutReady, documentPending: documentPending });
 		}
-		return !layoutReady;
+		return documentPending || !layoutReady;
 	}
 
 	function armFailSafe(page) {
@@ -278,10 +292,16 @@ frappe.provide("enterprise_ui.form");
 			presentation = null;
 		}
 		const eligible = !!(presentation && presentation.active && !presentation.use_native);
-		const same =
-			page.getAttribute("data-eui-doctype") === doctype && page.classList.contains(FORM_CLASS);
+		const expected = routeFormName();
+		const shown = page.getAttribute("data-eui-docname") || "";
+		const sameDocument =
+			page.getAttribute("data-eui-doctype") === doctype &&
+			page.classList.contains(FORM_CLASS) &&
+			!!shown &&
+			!!expected &&
+			shown === expected;
 		page.setAttribute("data-eui-doctype", doctype);
-		const next = commitState(page, "show", { eligible: eligible, sameDoctype: same });
+		const next = commitState(page, "show", { eligible: eligible, sameDocument: sameDocument });
 		if (next === "pending") armFailSafe(page);
 	}
 
@@ -291,8 +311,12 @@ frappe.provide("enterprise_ui.form");
 			if (isDialogPage(page)) return true;
 			const state = page.getAttribute("data-eui-state") || "";
 			const api = readyApi();
-			if (!api) return state !== "pending";
-			return api.isReadyState(state);
+			const stateReady = api ? api.isReadyState(state) : state !== "pending";
+			if (!stateReady || state !== "ready") return stateReady;
+			const expected = routeFormName();
+			const shown = page.getAttribute("data-eui-docname") || "";
+			if (!expected || !shown) return true;
+			return shown === expected;
 		} catch (e) {
 			return true;
 		}
@@ -852,6 +876,18 @@ frappe.provide("enterprise_ui.form");
 			pageEl.setAttribute("data-eui-control-variant", "Outlined");
 			pageEl.setAttribute("data-eui-grid-mode", normalizeGridMode(presentation.grid_mode));
 			pageEl.setAttribute("data-eui-doctype-layout", presentation.has_doctype_layout ? "1" : "0");
+			if (reveal && frm.doc && frm.doc.name) {
+				pageEl.setAttribute("data-eui-docname", frm.doc.name);
+				try {
+					if (window.performance && performance.mark) {
+						window.__esNav = window.__esNav || {};
+						window.__esNav.destination_data_ready = performance.now();
+						performance.mark("destination_data_ready");
+					}
+				} catch (err) {
+					/* Measurement must not block reveal. */
+				}
+			}
 
 			pageEl.classList.remove("eui-docstatus-0", "eui-docstatus-1", "eui-docstatus-2");
 			const ds = frm.doc && typeof frm.doc.docstatus !== "undefined" ? frm.doc.docstatus : 0;

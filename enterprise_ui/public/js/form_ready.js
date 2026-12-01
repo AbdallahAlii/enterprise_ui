@@ -21,7 +21,9 @@
 		const state = current || "";
 		if (event === "show") {
 			if (!input.eligible) return "native";
-			if (state === "ready" && input.sameDoctype) return "ready";
+			/* Same container, same document: keep the enhanced form. A different
+			   document of that DocType must wait until its own fields are painted. */
+			if (state === "ready" && input.sameDocument) return "ready";
 			return "pending";
 		}
 		if (event === "enhanced") {
@@ -45,6 +47,9 @@
 	 * A global ajax counter includes shell, notifications, and other pages.
 	 */
 	function shouldExtendFailsafe(ctx) {
+		/* The previous document's .form-layout is still in the shared container
+		   while the next document is loading. That is not "layout ready". */
+		if (ctx && ctx.documentPending) return true;
 		return !(ctx && ctx.layoutReady);
 	}
 

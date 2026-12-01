@@ -20,6 +20,10 @@ assert(isReadyState("ready"), "enhanced page is ready");
 assert(isReadyState("failed"), "failed page is revealed rather than held");
 assert(shouldExtendFailsafe({ layoutReady: false }), "failsafe waits until the form layout exists");
 assert(!shouldExtendFailsafe({ layoutReady: true }), "unrelated ajax must not keep a mounted form pending");
+assert(
+	shouldExtendFailsafe({ layoutReady: true, documentPending: true }),
+	"the previous document's layout must not end the wait for the next document"
+);
 assert(shouldExtendFailsafe({}), "missing layout is still pending");
 
 assert(
@@ -47,8 +51,12 @@ assert(isReadyState(state), "ready form can be revealed");
 
 assert(readinessAfter("refresh", state, {}) === "ready", "refresh keeps a ready form ready");
 assert(
-	readinessAfter("show", "ready", { eligible: true, sameDoctype: true }) === "ready",
-	"revisiting the same enhanced form does not go pending again"
+	readinessAfter("show", "ready", { eligible: true, sameDocument: true }) === "ready",
+	"revisiting the same document does not go pending again"
+);
+assert(
+	readinessAfter("show", "ready", { eligible: true, sameDocument: false }) === "pending",
+	"another document in the same form container waits for its own fields"
 );
 
 const previous = "ready";
