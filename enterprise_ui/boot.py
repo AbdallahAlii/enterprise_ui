@@ -24,6 +24,7 @@ def extend_bootinfo(bootinfo):
 			"enable_form_header_styling": 1,
 			"enable_child_table_styling": 1,
 			"enable_timeline_styling": 1,
+			"show_native_form_timeline": 0,
 			"enable_profile_pages": 0,
 			"form_configs": {},
 			"error": True,

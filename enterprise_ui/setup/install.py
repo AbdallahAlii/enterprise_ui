@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import frappe
 
-SETUP_VERSION = "2026.11.26.01"
+SETUP_VERSION = "2026.11.29.01"
 SETUP_VERSION_KEY = "enterprise_ui_setup_version"
 
 # Optional starter Form Configurations (created only when missing).
@@ -111,6 +111,7 @@ def ensure_settings(force: bool = False):
 				"enable_form_header_styling": 1,
 				"enable_child_table_styling": 1,
 				"enable_timeline_styling": 1,
+				"show_native_form_timeline": 0,
 				"enable_profile_pages": 0,
 			}
 		)
@@ -121,9 +122,25 @@ def ensure_settings(force: bool = False):
 		# Do not overwrite existing preferences on reinstall/migrate.
 		pass
 
+	ensure_show_native_form_timeline_default()
+
 	applied = str(frappe.db.get_default(SETUP_VERSION_KEY) or "").strip()
 	if force or applied != SETUP_VERSION:
 		frappe.db.set_default(SETUP_VERSION_KEY, SETUP_VERSION)
+
+
+def ensure_show_native_form_timeline_default():
+	"""Backfill Show Native Form Timeline = No when the field is new/null (idempotent)."""
+	if not frappe.db.exists("DocType", "Enterprise UI Settings"):
+		return
+	if not _meta_has_field("Enterprise UI Settings", "show_native_form_timeline"):
+		return
+	try:
+		current = frappe.db.get_single_value("Enterprise UI Settings", "show_native_form_timeline")
+	except Exception:
+		return
+	if current is None:
+		frappe.db.set_single_value("Enterprise UI Settings", "show_native_form_timeline", 0)
 
 
 def ensure_optional_form_presets():

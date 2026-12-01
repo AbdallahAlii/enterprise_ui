@@ -1,6 +1,21 @@
 /**
- * Native timeline / comments — visual cleanup only.
+ * Native timeline / comments — visual cleanup + optional full hide.
+ * Hide is gated by Enterprise UI Settings → Show Native Form Timeline
+ * (and optional per-DocType Enterprise Form Configuration override).
+ * Only targets standard Form View .form-footer — not custom detail pages.
  */
+
+/* Product default: hide Comments composer + Activity timeline without leaving blank space. */
+.eui-hide-native-timeline .form-footer,
+.eui-native-timeline-hidden {
+	display: none !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	height: 0 !important;
+	min-height: 0 !important;
+	overflow: hidden !important;
+	border: 0 !important;
+}
 
 .eui-form-view[data-eui-timeline="1"] .timeline-item,
 .eui-form-view[data-eui-timeline="1"] .new-timeline .timeline-item {

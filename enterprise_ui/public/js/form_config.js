@@ -28,6 +28,7 @@ frappe.provide("enterprise_ui.config");
 		enable_form_header_styling: 1,
 		enable_child_table_styling: 1,
 		enable_timeline_styling: 1,
+		show_native_form_timeline: 0,
 		form_configs: {},
 	};
 
@@ -100,6 +101,7 @@ frappe.provide("enterprise_ui.config");
 			header_styling: !!cint(settings.enable_form_header_styling),
 			child_table_styling: !!cint(settings.enable_child_table_styling),
 			timeline_styling: !!cint(settings.enable_timeline_styling),
+			show_native_timeline: !!cint(settings.show_native_form_timeline),
 			sections: [],
 			field_spans: [],
 			use_native: false,
@@ -115,6 +117,7 @@ frappe.provide("enterprise_ui.config");
 
 		if (config && cint(config.use_native_form_appearance)) {
 			result.use_native = true;
+			applyTimelineOverride(result, config);
 			return result;
 		}
 
@@ -136,10 +139,18 @@ frappe.provide("enterprise_ui.config");
 			}
 			result.sections = config.sections || [];
 			result.field_spans = config.field_spans || [];
+			applyTimelineOverride(result, config);
 		}
 
 		result.active = true;
 		return result;
+	}
+
+	function applyTimelineOverride(result, config) {
+		if (!config) return;
+		const mode = String(config.show_native_timeline || "Inherit").trim();
+		if (mode === "Show") result.show_native_timeline = true;
+		else if (mode === "Hide") result.show_native_timeline = false;
 	}
 
 	function cint(v) {

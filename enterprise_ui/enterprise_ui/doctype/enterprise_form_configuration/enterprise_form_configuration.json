@@ -16,6 +16,7 @@
   "section_style",
   "grid_mode",
   "default_field_span",
+  "show_native_timeline",
   "rich_sections_section",
   "sections",
   "field_spans_section",
@@ -94,6 +95,14 @@
    "options": "Auto"
   },
   {
+   "default": "Inherit",
+   "description": "Override global Show Native Form Timeline for this DocType only. Does not delete Comment/Version history.",
+   "fieldname": "show_native_timeline",
+   "fieldtype": "Select",
+   "label": "Show Native Form Timeline",
+   "options": "Inherit\nShow\nHide"
+  },
+  {
    "fieldname": "rich_sections_section",
    "fieldtype": "Section Break",
    "label": "Rich Section Metadata"
@@ -119,7 +128,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-23 00:00:00.000000",
+ "modified": "2026-11-29 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Enterprise UI",
  "name": "Enterprise Form Configuration",

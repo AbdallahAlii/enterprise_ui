@@ -17,6 +17,7 @@
   "enable_child_table_styling",
   "column_break_features",
   "enable_timeline_styling",
+  "show_native_form_timeline",
   "enable_profile_pages"
  ],
  "fields": [
@@ -105,6 +106,13 @@
   },
   {
    "default": "0",
+   "description": "When disabled (default), hide the native Frappe Form Comments composer and Activity timeline. Comment/Version data remains intact for audit and APIs.",
+   "fieldname": "show_native_form_timeline",
+   "fieldtype": "Check",
+   "label": "Show Native Form Timeline"
+  },
+  {
+   "default": "0",
    "description": "Reserved for future profile/detail pages. Does not migrate existing profiles.",
    "fieldname": "enable_profile_pages",
    "fieldtype": "Check",
@@ -113,7 +121,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-23 00:00:00.000000",
+ "modified": "2026-11-29 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Enterprise UI",
  "name": "Enterprise UI Settings",

@@ -38,6 +38,7 @@ DEFAULTS = {
 	"enable_form_header_styling": 1,
 	"enable_child_table_styling": 1,
 	"enable_timeline_styling": 1,
+	"show_native_form_timeline": 0,
 	"enable_profile_pages": 0,
 }
 
@@ -61,6 +62,7 @@ def get_settings_doc() -> dict[str, Any]:
 			"enable_form_header_styling": int(doc.get("enable_form_header_styling") or 0),
 			"enable_child_table_styling": int(doc.get("enable_child_table_styling") or 0),
 			"enable_timeline_styling": int(doc.get("enable_timeline_styling") or 0),
+			"show_native_form_timeline": int(doc.get("show_native_form_timeline") or 0),
 			"enable_profile_pages": int(doc.get("enable_profile_pages") or 0),
 		}
 	except Exception:
@@ -72,20 +74,26 @@ def get_form_configs_map() -> dict[str, dict[str, Any]]:
 	if not frappe.db.exists("DocType", "Enterprise Form Configuration"):
 		return {}
 
+	config_fields = [
+		"name",
+		"document_type",
+		"enabled",
+		"density",
+		"content_width",
+		"section_style",
+		"grid_mode",
+		"default_field_span",
+		"use_native_form_appearance",
+	]
+	try:
+		if frappe.get_meta("Enterprise Form Configuration").has_field("show_native_timeline"):
+			config_fields.append("show_native_timeline")
+	except Exception:
+		pass
 	rows = frappe.get_all(
 		"Enterprise Form Configuration",
 		filters={"enabled": 1},
-		fields=[
-			"name",
-			"document_type",
-			"enabled",
-			"density",
-			"content_width",
-			"section_style",
-			"grid_mode",
-			"default_field_span",
-			"use_native_form_appearance",
-		],
+		fields=config_fields,
 	)
 	configs: dict[str, dict[str, Any]] = {}
 	for row in rows:
@@ -117,6 +125,7 @@ def get_form_configs_map() -> dict[str, dict[str, Any]]:
 			"section_style": row.section_style or "Inherit",
 			"grid_mode": row.get("grid_mode") or "Inherit",
 			"default_field_span": row.get("default_field_span") or "Auto",
+			"show_native_timeline": row.get("show_native_timeline") or "Inherit",
 			"use_native_form_appearance": int(row.use_native_form_appearance or 0),
 			"sections": sections,
 			"field_spans": field_spans,
@@ -164,6 +173,7 @@ def resolve_form_presentation(doctype: str) -> dict[str, Any]:
 		"header_styling": bool(settings["enable_form_header_styling"]),
 		"child_table_styling": bool(settings["enable_child_table_styling"]),
 		"timeline_styling": bool(settings["enable_timeline_styling"]),
+		"show_native_timeline": bool(settings.get("show_native_form_timeline")),
 		"sections": [],
 		"field_spans": [],
 		"use_native": False,
@@ -175,6 +185,8 @@ def resolve_form_presentation(doctype: str) -> dict[str, Any]:
 	config = get_form_config(doctype)
 	if config and config.get("use_native_form_appearance"):
 		result["use_native"] = True
+		# Timeline visibility still respects global / per-DocType override.
+		_apply_timeline_override(result, config)
 		return result
 
 	if config:
@@ -190,6 +202,17 @@ def resolve_form_presentation(doctype: str) -> dict[str, Any]:
 			result["default_field_span"] = config["default_field_span"]
 		result["sections"] = config.get("sections") or []
 		result["field_spans"] = config.get("field_spans") or []
+		_apply_timeline_override(result, config)
 
 	result["active"] = True
 	return result
+
+
+def _apply_timeline_override(result: dict[str, Any], config: dict[str, Any] | None) -> None:
+	if not config:
+		return
+	mode = (config.get("show_native_timeline") or "Inherit").strip()
+	if mode == "Show":
+		result["show_native_timeline"] = True
+	elif mode == "Hide":
+		result["show_native_timeline"] = False

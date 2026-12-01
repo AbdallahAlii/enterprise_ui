@@ -34,6 +34,7 @@ frappe.provide("enterprise_ui.form");
 		"data-eui-header",
 		"data-eui-grids",
 		"data-eui-timeline",
+		"data-eui-show-timeline",
 		"data-eui-control-variant",
 		"data-eui-grid-mode",
 		"data-eui-doctype-layout",
@@ -361,9 +362,18 @@ frappe.provide("enterprise_ui.form");
 
 	function clearPresentation(el) {
 		if (!el) return;
-		el.classList.remove(FORM_CLASS, "eui-docstatus-0", "eui-docstatus-1", "eui-docstatus-2");
+		el.classList.remove(
+			FORM_CLASS,
+			"eui-docstatus-0",
+			"eui-docstatus-1",
+			"eui-docstatus-2",
+			"eui-hide-native-timeline"
+		);
 		ATTRS.forEach(function (attr) {
 			el.removeAttribute(attr);
+		});
+		el.querySelectorAll(".eui-native-timeline-hidden").forEach(function (node) {
+			node.classList.remove("eui-native-timeline-hidden");
 		});
 		el.querySelectorAll(".eui-section-icon, .eui-section-subtitle, .eui-section-meta, .eui-section-enhanced").forEach(
 			function (node) {
@@ -733,6 +743,68 @@ frappe.provide("enterprise_ui.form");
 		pageEl.__euiObserver = obs;
 	}
 
+	/**
+	 * Hide or show the native Frappe Form Comments / Activity timeline.
+	 * Scoped to standard Form View page wrappers only — never custom detail pages.
+	 * Does not delete Comment / Version / Communication records.
+	 */
+	function applyNativeTimelineVisibility(frm, pageEl, presentation) {
+		if (!pageEl || !frm) return;
+		const settings = enterprise_ui.config.bootSettings();
+		if (!cint(settings.enabled)) {
+			pageEl.classList.remove("eui-hide-native-timeline");
+			pageEl.removeAttribute("data-eui-show-timeline");
+			const prior = pageEl.querySelector(".form-footer");
+			if (prior && prior.parentElement) {
+				prior.parentElement.classList.remove("eui-native-timeline-hidden");
+			}
+			return;
+		}
+		let show = presentation
+			? !!presentation.show_native_timeline
+			: !!cint(settings.show_native_form_timeline);
+		if (!presentation) {
+			const configs = settings.form_configs || {};
+			const config = configs[frm.doctype];
+			if (config) {
+				const mode = String(config.show_native_timeline || "Inherit").trim();
+				if (mode === "Show") show = true;
+				else if (mode === "Hide") show = false;
+			}
+		}
+		pageEl.setAttribute("data-eui-show-timeline", show ? "1" : "0");
+		pageEl.classList.toggle("eui-hide-native-timeline", !show);
+		const footer = pageEl.querySelector(".form-footer");
+		if (footer && footer.parentElement) {
+			footer.parentElement.classList.toggle("eui-native-timeline-hidden", !show);
+		}
+		ensureTimelineRefreshHook(frm);
+	}
+
+	function ensureTimelineRefreshHook(frm) {
+		if (!frm || frm.__euiTimelineHook) return;
+		frm.__euiTimelineHook = true;
+		const previous = frm.cscript && frm.cscript.timeline_refresh;
+		frm.cscript = frm.cscript || {};
+		frm.cscript.timeline_refresh = function () {
+			if (typeof previous === "function") {
+				try {
+					previous.apply(this, arguments);
+				} catch (e) {
+					/* no-op */
+				}
+			}
+			try {
+				const pageEl = getFormPageFromFrm(frm);
+				if (pageEl) {
+					applyNativeTimelineVisibility(frm, pageEl, enterprise_ui.config.resolve(frm.doctype));
+				}
+			} catch (e) {
+				/* no-op */
+			}
+		};
+	}
+
 	function enhanceFrm(frm, opts) {
 		const reveal = !opts || opts.reveal !== false;
 		if (applying) return;
@@ -750,9 +822,14 @@ frappe.provide("enterprise_ui.form");
 			presentation = enterprise_ui.config.resolve(frm.doctype);
 			presentation.has_doctype_layout = !!(frm.doctype_layout && frm.doctype_layout.name);
 
+			// Timeline visibility applies even when native appearance is opted out.
+			applyNativeTimelineVisibility(frm, pageEl, presentation);
+
 			if (!presentation.active || presentation.use_native) {
 				if (activePageEl === pageEl) activePageEl = null;
 				clearPresentation(pageEl);
+				// clearPresentation strips attrs — re-apply timeline hide marker.
+				applyNativeTimelineVisibility(frm, pageEl, presentation);
 				cleanupNonFormPages();
 				commitState(pageEl, presentation.use_native ? "opt-out" : "disabled", {});
 				return;
@@ -771,6 +848,7 @@ frappe.provide("enterprise_ui.form");
 			pageEl.setAttribute("data-eui-header", presentation.header_styling ? "1" : "0");
 			pageEl.setAttribute("data-eui-grids", presentation.child_table_styling ? "1" : "0");
 			pageEl.setAttribute("data-eui-timeline", presentation.timeline_styling ? "1" : "0");
+			pageEl.setAttribute("data-eui-show-timeline", presentation.show_native_timeline ? "1" : "0");
 			pageEl.setAttribute("data-eui-control-variant", "Outlined");
 			pageEl.setAttribute("data-eui-grid-mode", normalizeGridMode(presentation.grid_mode));
 			pageEl.setAttribute("data-eui-doctype-layout", presentation.has_doctype_layout ? "1" : "0");
