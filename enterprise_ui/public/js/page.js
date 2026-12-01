@@ -88,6 +88,46 @@ frappe.provide("enterprise_ui.page");
 		return `<div class="eui-page-loading" role="status">${esc(msg)}</div>`;
 	}
 
+	function bars(count, className) {
+		let html = "";
+		for (let i = 0; i < count; i++) html += `<span class="${className}"></span>`;
+		return html;
+	}
+
+	/**
+	 * Layout families only. One shimmer on the container, not per cell.
+	 * Callers use these inside a page that is already revealed.
+	 */
+	function skeletonHtml(kind) {
+		const type = String(kind || "detail");
+		if (type === "list") {
+			return `<div class="eui-skeleton eui-skeleton--list" aria-hidden="true">
+				<div class="eui-skeleton__toolbar">${bars(3, "eui-skeleton__chip")}</div>
+				<div class="eui-skeleton__table-head"></div>
+				${bars(6, "eui-skeleton__row")}
+			</div>`;
+		}
+		if (type === "form") {
+			return `<div class="eui-skeleton eui-skeleton--form" aria-hidden="true">
+				<div class="eui-skeleton__header"></div>
+				<div class="eui-skeleton__tabs">${bars(4, "eui-skeleton__chip")}</div>
+				<div class="eui-skeleton__grid">${bars(6, "eui-skeleton__field")}</div>
+				<div class="eui-skeleton__full"></div>
+			</div>`;
+		}
+		if (type === "dashboard") {
+			return `<div class="eui-skeleton eui-skeleton--dashboard" aria-hidden="true">
+				<div class="eui-skeleton__kpis">${bars(4, "eui-skeleton__kpi")}</div>
+				<div class="eui-skeleton__charts">${bars(2, "eui-skeleton__chart")}</div>
+				${bars(4, "eui-skeleton__row")}
+			</div>`;
+		}
+		return `<div class="eui-skeleton eui-skeleton--detail" aria-hidden="true">
+			<div class="eui-skeleton__header"></div>
+			${bars(5, "eui-skeleton__row")}
+		</div>`;
+	}
+
 	function kpiGridHtml(items) {
 		const cards = (items || [])
 			.filter(Boolean)
@@ -116,6 +156,7 @@ frappe.provide("enterprise_ui.page");
 		paginationHtml,
 		emptyHtml,
 		loadingHtml,
+		skeletonHtml,
 		kpiGridHtml,
 	};
 })();

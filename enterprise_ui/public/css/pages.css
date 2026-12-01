@@ -1171,16 +1171,34 @@
 	font-size: 13px;
 }
 
-.eui-detail-skeleton .eui-skel {
+.eui-detail-skeleton,
+.eui-skeleton {
+	position: relative;
+	overflow: hidden;
+}
+
+.eui-detail-skeleton .eui-skel,
+.eui-skeleton span {
+	display: block;
+	background: var(--eui-surface-muted, #eef0f3);
+	border-radius: 6px;
+}
+
+/* One shimmer for the whole placeholder, not one animation per bar. */
+.eui-detail-skeleton::after,
+.eui-skeleton::after {
+	content: "";
+	position: absolute;
+	inset: 0;
 	background: linear-gradient(
 		90deg,
-		var(--eui-surface-muted, #eef0f3) 25%,
-		var(--eui-border, #e5e7eb) 50%,
-		var(--eui-surface-muted, #eef0f3) 75%
+		transparent 25%,
+		color-mix(in srgb, var(--eui-surface, #fff) 55%, transparent) 50%,
+		transparent 75%
 	);
 	background-size: 200% 100%;
 	animation: eui-skel 1.2s ease-in-out infinite;
-	border-radius: 6px;
+	pointer-events: none;
 }
 
 .eui-skel--title {
@@ -1449,8 +1467,45 @@
 	outline-offset: 3px;
 }
 
+.eui-skeleton__toolbar,
+.eui-skeleton__tabs,
+.eui-skeleton__kpis,
+.eui-skeleton__charts,
+.eui-skeleton__grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+
+.eui-skeleton__chip { width: 92px; height: 28px; }
+.eui-skeleton__header,
+.eui-skeleton__table-head,
+.eui-skeleton__full { height: 36px; margin-bottom: 12px; }
+.eui-skeleton__row { height: 16px; margin-bottom: 10px; }
+.eui-skeleton__field { width: calc(50% - 6px); height: 42px; }
+.eui-skeleton__kpi { width: calc(25% - 9px); min-width: 120px; height: 84px; }
+.eui-skeleton__chart { flex: 1 1 220px; height: 160px; }
+
+.btn.eui-btn-busy::before,
+button.eui-btn-busy::before {
+	content: "";
+	display: inline-block;
+	width: 0.75em;
+	height: 0.75em;
+	margin-right: 0.4em;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: eui-skel 0.7s linear infinite;
+	vertical-align: -0.1em;
+}
+
 @media (prefers-reduced-motion: reduce) {
-	.eui-detail-skeleton .eui-skel { animation: none; }
+	.eui-detail-skeleton::after,
+	.eui-skeleton::after,
+	.btn.eui-btn-busy::before,
+	button.eui-btn-busy::before { animation: none; }
 	.eui-chip,
 	.eui-detail-back { transition: none; }
 }

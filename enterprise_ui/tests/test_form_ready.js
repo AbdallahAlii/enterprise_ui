@@ -7,7 +7,7 @@
  */
 "use strict";
 
-const { readinessAfter, isReadyState } = require("../public/js/form_ready.js");
+const { readinessAfter, isReadyState, shouldExtendFailsafe } = require("../public/js/form_ready.js");
 
 function assert(cond, msg) {
 	if (!cond) throw new Error(msg);
@@ -18,6 +18,9 @@ assert(isReadyState("native"), "native page is ready");
 assert(!isReadyState("pending"), "pending page is not ready");
 assert(isReadyState("ready"), "enhanced page is ready");
 assert(isReadyState("failed"), "failed page is revealed rather than held");
+assert(shouldExtendFailsafe({ layoutReady: false }), "failsafe waits until the form layout exists");
+assert(!shouldExtendFailsafe({ layoutReady: true }), "unrelated ajax must not keep a mounted form pending");
+assert(shouldExtendFailsafe({}), "missing layout is still pending");
 
 assert(
 	readinessAfter("show", "", { eligible: false, sameDoctype: false }) === "native",

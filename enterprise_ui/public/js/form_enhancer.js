@@ -227,12 +227,12 @@ frappe.provide("enterprise_ui.form");
 	}
 
 	function formLoadStillRunning(page) {
-		try {
-			if (window.frappe && frappe.request && frappe.request.ajax_count > 0) return true;
-		} catch (e) {
-			/* Treat an unreadable request counter as idle and fail open below. */
+		const api = readyApi();
+		const layoutReady = !!(page && page.querySelector && page.querySelector(".form-layout"));
+		if (api && typeof api.shouldExtendFailsafe === "function") {
+			return api.shouldExtendFailsafe({ layoutReady: layoutReady });
 		}
-		return !(page && page.querySelector && page.querySelector(".form-layout"));
+		return !layoutReady;
 	}
 
 	function armFailSafe(page) {
@@ -625,12 +625,12 @@ frappe.provide("enterprise_ui.form");
 			if (ctrl.closest(".form-grid, .grid-row, .form-in-grid")) return;
 
 			const ft = ctrl.getAttribute("data-fieldtype") || "";
-			ctrl.classList.remove("eui-float-label", "eui-has-value");
-			ctrl.classList.add("eui-field--outlined", "eui-top-label");
-
-			if (ft === "Attach" || ft === "Attach Image") {
-				ctrl.classList.add("eui-dropzone");
-			}
+			/* Idempotent writes. Unconditional classList.add retriggers the observer. */
+			setClass(ctrl, "eui-float-label", false);
+			setClass(ctrl, "eui-has-value", false);
+			setClass(ctrl, "eui-field--outlined", true);
+			setClass(ctrl, "eui-top-label", true);
+			setClass(ctrl, "eui-dropzone", ft === "Attach" || ft === "Attach Image");
 
 			decorateFieldSpan(ctrl, spans);
 		});

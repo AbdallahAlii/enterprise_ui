@@ -40,8 +40,17 @@
 		return state !== "pending";
 	}
 
+	/**
+	 * Failsafe may keep waiting only while the form layout has not mounted.
+	 * A global ajax counter includes shell, notifications, and other pages.
+	 */
+	function shouldExtendFailsafe(ctx) {
+		return !(ctx && ctx.layoutReady);
+	}
+
 	return {
 		readinessAfter: readinessAfter,
 		isReadyState: isReadyState,
+		shouldExtendFailsafe: shouldExtendFailsafe,
 	};
 });
