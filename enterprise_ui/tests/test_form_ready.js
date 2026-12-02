@@ -58,6 +58,10 @@ assert(
 	readinessAfter("show", "ready", { eligible: true, sameDocument: false }) === "pending",
 	"another document in the same form container waits for its own fields"
 );
+assert(
+	readinessAfter("enhanced", "ready", { eligible: true }) === "ready",
+	"Form A→B enhance keeps ready; documentChanged must still notify the Shell"
+);
 
 const previous = "ready";
 const opened = readinessAfter("show", "", { eligible: true, sameDoctype: false });

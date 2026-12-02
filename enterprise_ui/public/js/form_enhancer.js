@@ -200,7 +200,10 @@ frappe.provide("enterprise_ui.form");
 		const next = api ? api.readinessAfter(event, prev, ctx || {}) : prev;
 		if (next) page.setAttribute("data-eui-state", next);
 		if (next !== "pending") clearFailSafe();
-		if (next && next !== "pending" && (prev === "pending" || next !== prev)) {
+		/* Same-DocType Form A→B stays "ready"→"ready". Shell must still hear that
+		   the painted document changed, or it waits until the 4.5s transition stall. */
+		const documentChanged = Boolean(ctx && ctx.documentChanged);
+		if (next && next !== "pending" && (prev === "pending" || next !== prev || documentChanged)) {
 			dispatchReady(page, next);
 		}
 		return next;
@@ -310,10 +313,14 @@ frappe.provide("enterprise_ui.form");
 			if (!page || !page.getAttribute) return true;
 			if (isDialogPage(page)) return true;
 			const state = page.getAttribute("data-eui-state") || "";
+			const expected = routeFormName();
+			/* Empty handshake on a Form route: enhancer has not stamped yet. Wait. */
+			if (!state) {
+				return !expected;
+			}
 			const api = readyApi();
 			const stateReady = api ? api.isReadyState(state) : state !== "pending";
 			if (!stateReady || state !== "ready") return stateReady;
-			const expected = routeFormName();
 			const shown = page.getAttribute("data-eui-docname") || "";
 			if (!expected || !shown) return true;
 			return shown === expected;
@@ -876,8 +883,10 @@ frappe.provide("enterprise_ui.form");
 			pageEl.setAttribute("data-eui-control-variant", "Outlined");
 			pageEl.setAttribute("data-eui-grid-mode", normalizeGridMode(presentation.grid_mode));
 			pageEl.setAttribute("data-eui-doctype-layout", presentation.has_doctype_layout ? "1" : "0");
-			if (reveal && frm.doc && frm.doc.name) {
-				pageEl.setAttribute("data-eui-docname", frm.doc.name);
+			const previousDoc = pageEl.getAttribute("data-eui-docname") || "";
+			const nextDoc = (frm.doc && frm.doc.name) || "";
+			if (reveal && nextDoc) {
+				pageEl.setAttribute("data-eui-docname", nextDoc);
 				try {
 					if (window.performance && performance.mark) {
 						window.__esNav = window.__esNav || {};
@@ -899,7 +908,10 @@ frappe.provide("enterprise_ui.form");
 			ensureObserver(pageEl);
 			cleanupNonFormPages();
 			if (reveal) {
-				commitState(pageEl, "enhanced", { eligible: true });
+				commitState(pageEl, "enhanced", {
+					eligible: true,
+					documentChanged: Boolean(nextDoc && nextDoc !== previousDoc),
+				});
 			}
 		} catch (e) {
 			reportFailure(pageEl, e);
@@ -945,8 +957,31 @@ frappe.provide("enterprise_ui.form");
 		ensureHooks();
 
 		$(document).on("form-refresh.enterprise_ui", function (_e, frm) {
-			/* Classes go on here. Readiness waits for refresh_fields, which runs next
-			   and sees the post-depends_on field visibility before the form is revealed. */
+			/* Same-DocType hops and Back/Forward often skip Container.change_to and
+			   sometimes skip refresh_fields. Keep readiness tied to the painted doc. */
+			try {
+				const pageEl = getFormPageFromFrm(frm);
+				if (pageEl && frm && frm.doc && frm.doc.name) {
+					const shown = pageEl.getAttribute("data-eui-docname") || "";
+					const nextDoc = String(frm.doc.name);
+					if (shown && shown !== nextDoc) {
+						commitState(pageEl, "show", { eligible: true, sameDocument: false });
+						armFailSafe(pageEl);
+					}
+					/* Classes go on here. refresh_fields (when it runs) polishes depends_on. */
+					enhanceFrm(frm, { reveal: false });
+					if (pageEl.classList.contains(FORM_CLASS) && shown !== nextDoc) {
+						pageEl.setAttribute("data-eui-docname", nextDoc);
+						commitState(pageEl, "enhanced", {
+							eligible: true,
+							documentChanged: true,
+						});
+					}
+					return;
+				}
+			} catch (e) {
+				/* Soft mark must not block Frappe form-refresh. */
+			}
 			enhanceFrm(frm, { reveal: false });
 		});
 
