@@ -114,6 +114,13 @@
 	box-sizing: border-box;
 }
 
+.eui-page-filters.eui-filters-collapsed,
+.eui-page .page-form.eui-filters-collapsed,
+.eui-page-filters[hidden],
+.eui-page .page-form[hidden] {
+	display: none !important;
+}
+
 .eui-page-loading {
 	padding: var(--eui-space-6) var(--eui-space-4);
 	text-align: center;
