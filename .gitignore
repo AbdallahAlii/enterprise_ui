@@ -1,5 +1,6 @@
-*.pyc
 __pycache__/
+*.py[cod]
+*$py.class
 *.egg-info/
 dist/
 .DS_Store
